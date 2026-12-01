@@ -7,13 +7,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -608,
+        -660,
         0
       ],
       "parameters": {
-        "content": "## Reduce Calendly no-shows with WhatsApp booking confirmations, 24h attendance polls, and 2h join-link nudges\n\n### How it works\n\n1. Listens for Calendly `invitee.created` and `invitee.canceled` webhooks and sends instant WhatsApp confirmations (or rebooking links) via Supergreen without Meta template approvals or per-message fees.\n2. Logs every booking in Google Sheets with precomputed 24-hour attendance poll and 2-hour final join-link timestamps.\n3. Runs an hourly sweep to send a 3-option native WhatsApp attendance poll 24 hours before the call and drops the live meeting link 2 hours before start time.\n4. Captures real-time poll votes to mark invitees Confirmed, immediately DM their direct Calendly reschedule or cancel URL, and alert the host in Slack so freed slots get refilled.\n5. Captures unhandled workflow errors via Error Trigger and posts alerts to Slack.\n\n### Setup steps\n\n- [ ] Install the `n8n-nodes-supergreen` community node and connect your WhatsApp number at [supergreen.cc/n8n](https://supergreen.cc/n8n?utm_source=n8n&utm_medium=template&utm_campaign=calendly-whatsapp-polls).\n- [ ] Add credentials for **Calendly OAuth2**, **Supergreen API**, **Google Sheets OAuth2**, and **Slack OAuth2**.\n- [ ] Collect invitee phone numbers on your Calendly event type (via SMS reminder phone or a booking form question labeled Phone / WhatsApp).\n- [ ] Create a Google Sheet with a `CalendlyBookings` tab containing columns: `bookingId`, `eventName`, `inviteeName`, `email`, `phone`, `startTimeIso`, `startTimeFormatted`, `joinUrl`, `rescheduleUrl`, `cancelUrl`, `pollDueAt`, `finalReminderDueAt`, `status`, `pollSent`, `pollMessageId`, `finalReminderSent`, `updatedAt`.\n- [ ] Replace `SET_GOOGLE_SHEET_ID`, `SET_SLACK_CHANNEL_ID`, your brand name, and `rebookingUrl` across the configuration nodes and Slack error node.\n\n### Customization\n\nAdjust `pollHoursBefore` (default 24) and `finalReminderHoursBefore` (default 2) to match your sales or clinic workflow, or swap Google Sheets for HubSpot or Airtable.",
-        "width": 480,
-        "height": 960
+        "content": "## Reduce Calendly No-Shows with WhatsApp Polls, Google Sheets & Slack\n\n### What this workflow does\n1. **Instant WhatsApp confirmation (Branch 1):** Listens for Calendly `invitee.created` and `invitee.canceled` events, deduplicates retries, sends an immediate WhatsApp confirmation (or rebooking link) via Supergreen, and logs the booking in Google Sheets.\n2. **Scheduled 24h poll & 2h join-link nudge (Branch 2):** Sweeps Google Sheets every hour to send a 3-option native WhatsApp attendance poll 24 hours before the call, then drops the live meeting link 2 hours before start time.\n3. **Real-time vote handling (Branch 3):** Captures live poll votes via Supergreen Trigger to mark invitees Confirmed, immediately DM their personal Calendly reschedule or cancel link, and alert the host in Slack so freed slots get refilled.\n4. **Error monitoring (Branch 4):** Captures unhandled workflow errors and posts a Slack alert with the failing node name and message.\n\n### Quick setup checklist\n- [ ] **Install community node:** Install `n8n-nodes-supergreen` and connect your WhatsApp number at [supergreen.cc/n8n](https://supergreen.cc/n8n?utm_source=n8n&utm_medium=template&utm_campaign=calendly-whatsapp-polls) (7-day free trial, no Meta Business API required).\n- [ ] **Connect credentials:** Add **Calendly OAuth2**, **Supergreen API**, **Google Sheets OAuth2**, and **Slack OAuth2**.\n- [ ] **Capture phone numbers:** Enable an SMS phone field or a booking question labeled `Phone` / `WhatsApp` on your Calendly event type.\n- [ ] **Create Google Sheet:** Add a `CalendlyBookings` tab with columns: `bookingId`, `eventName`, `inviteeName`, `email`, `phone`, `startTimeIso`, `startTimeFormatted`, `joinUrl`, `rescheduleUrl`, `cancelUrl`, `pollDueAt`, `finalReminderDueAt`, `status`, `pollSent`, `pollMessageId`, `finalReminderSent`, `updatedAt`.\n- [ ] **Edit config placeholders:** Replace `SET_GOOGLE_SHEET_ID`, `SET_SLACK_CHANNEL_ID`, `brandName`, and `rebookingUrl` in the three **Configuration** Set nodes and the **Alert Ops on Error** Slack node.\n\n### Customization tips\n- Tune `pollHoursBefore` (default `24`) and `finalReminderHoursBefore` (default `2`) inside **Booking Configuration**.\n- Swap Google Sheets for HubSpot, Airtable, or Postgres if you track bookings in a CRM.",
+        "width": 540,
+        "height": 1080,
+        "color": 4
       }
     },
     {
@@ -22,14 +23,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -48,
-        240
+        -60,
+        140
       ],
       "parameters": {
-        "content": "## 1. Capture and normalize Calendly events\n\nListens for invitee.created and invitee.canceled webhooks, deduplicates retries, extracts phone numbers, and calculates 24h poll and 2h nudge times.",
-        "width": 816,
-        "height": 304,
-        "color": 7
+        "content": "### Step 1 · Capture, deduplicate & normalize Calendly bookings\n- **On Calendly Booking Event** listens to `invitee.created` and `invitee.canceled`.\n- **Deduplicate Calendly Events** prevents duplicate WhatsApp messages on webhook retries.\n- **Booking Configuration** — *edit here*: set your `googleSheetId`, `slackChannelId`, `brandName`, `rebookingUrl`, `pollHoursBefore` (24), and `finalReminderHoursBefore` (2).\n- **Normalize Invitee and Phone** extracts the WhatsApp number from Calendly Q&A/SMS fields and computes `pollDueAt` and `finalReminderDueAt`.",
+        "width": 840,
+        "height": 390,
+        "color": 5
       }
     },
     {
@@ -38,14 +39,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        880,
-        160
+        830,
+        140
       ],
       "parameters": {
-        "content": "## 2. Split new bookings vs cancellations\n\nRoutes newly created bookings and Calendly cancellations into separate confirmation and host-alert paths.",
-        "width": 256,
-        "height": 368,
-        "color": 7
+        "content": "### Step 2 · Split new vs canceled\n**Is Booking Created or Canceled?** checks the normalized event action and branches new bookings (top) from cancellations (bottom).",
+        "width": 310,
+        "height": 390,
+        "color": 5
       }
     },
     {
@@ -54,14 +55,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1184,
-        0
+        1180,
+        -30
       ],
       "parameters": {
-        "content": "## 3. Confirm new booking and log ledger\n\nSends an instant WhatsApp booking confirmation with the join and reschedule links and stores the booking in Google Sheets.",
-        "width": 400,
-        "height": 320,
-        "color": 7
+        "content": "### Step 3 · Confirm booking & log ledger\nSends an instant WhatsApp confirmation containing the meeting time, join URL, and reschedule link, then appends/updates the row in `CalendlyBookings`.",
+        "width": 440,
+        "height": 340,
+        "color": 4
       }
     },
     {
@@ -70,14 +71,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1184,
-        448
+        1180,
+        390
       ],
       "parameters": {
-        "content": "## 4. Handle Calendly cancellation\n\nSends a polite WhatsApp rebooking link, marks the row Canceled in Sheets, and alerts the host in Slack.",
-        "width": 608,
-        "height": 304,
-        "color": 7
+        "content": "### Step 4 · Handle Calendly cancellations\nWhen an invitee cancels in Calendly, sends a polite WhatsApp message with your `rebookingUrl`, marks the Google Sheet row `Canceled`, and notifies the host in Slack.",
+        "width": 640,
+        "height": 340,
+        "color": 3
       }
     },
     {
@@ -86,14 +87,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -48,
-        1056
+        -60,
+        960
       ],
       "parameters": {
-        "content": "## 5. Find bookings due for poll or nudge\n\nRuns hourly to scan upcoming bookings in Google Sheets and flag rows entering their 24-hour poll or 2-hour final join-link window.",
-        "width": 816,
-        "height": 304,
-        "color": 7
+        "content": "### Step 5 · Hourly sweep for due 24h polls & 2h join-link nudges\n- **Hourly Reminder and Poll Sweep** runs every hour via Schedule Trigger.\n- **Sweep Configuration** — *edit here*: set your `googleSheetId` and `brandName`.\n- **Read Calendly Bookings Sheet** loads active bookings.\n- **Classify Due Polls and Final Nudges** checks timestamps so each invitee gets at most one 24h poll and one 2h join-link reminder.",
+        "width": 840,
+        "height": 390,
+        "color": 6
       }
     },
     {
@@ -102,14 +103,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        880,
-        976
+        830,
+        960
       ],
       "parameters": {
-        "content": "## 6. Route due reminder stage\n\nSeparates 24-hour interactive attendance polls from 2-hour final join-link reminders.",
-        "width": 256,
-        "height": 368,
-        "color": 7
+        "content": "### Step 6 · Route due reminder stage\n**Route Reminder Action** sends 24-hour reminders to the WhatsApp poll branch (top) and 2-hour reminders to the final join-link branch (bottom).",
+        "width": 310,
+        "height": 390,
+        "color": 6
       }
     },
     {
@@ -118,14 +119,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1184,
-        832
+        1180,
+        790
       ],
       "parameters": {
-        "content": "## 7. Send 24h WhatsApp attendance poll\n\nSends a 3-option attendance confirmation poll via Supergreen and saves pollMessageId to match live votes.",
-        "width": 400,
-        "height": 320,
-        "color": 7
+        "content": "### Step 7 · Send 24h WhatsApp attendance poll\nSends a native 3-option WhatsApp poll (`Yes, I will be there`, `Need to reschedule`, `Need to cancel`) via Supergreen and saves the returned `pollMessageId` in Google Sheets for vote matching.",
+        "width": 440,
+        "height": 350,
+        "color": 6
       }
     },
     {
@@ -134,14 +135,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1184,
-        1216
+        1180,
+        1180
       ],
       "parameters": {
-        "content": "## 8. Send 2h final join-link nudge\n\nDrops the direct meeting link on WhatsApp two hours before start time so invitees join on time with one tap.",
-        "width": 400,
-        "height": 320,
-        "color": 7
+        "content": "### Step 8 · Send 2h final join-link nudge\nDrops the direct Calendly/Zoom meeting link on WhatsApp 2 hours before start time and flags `finalReminderSent = true` so it never sends twice.",
+        "width": 440,
+        "height": 350,
+        "color": 6
       }
     },
     {
@@ -150,14 +151,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -48,
-        2048
+        -60,
+        1950
       ],
       "parameters": {
-        "content": "## 9. Match attendance vote to booking\n\nTriggers on Supergreen poll vote webhooks and retrieves the matching Calendly booking by pollMessageId in Google Sheets.",
-        "width": 608,
-        "height": 304,
-        "color": 7
+        "content": "### Step 9 · Capture live WhatsApp poll votes\n- **When Invitee Votes on Attendance Poll** listens to Supergreen `poll_vote` webhooks in real time.\n- **Vote Handler Configuration** — *edit here*: set your `googleSheetId`, `slackChannelId`, and `brandName`.\n- **Lookup Booking by Poll Message ID** matches the incoming vote to the invitee row in Google Sheets.",
+        "width": 640,
+        "height": 390,
+        "color": 3
       }
     },
     {
@@ -166,14 +167,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        672,
-        2016
+        640,
+        1950
       ],
       "parameters": {
-        "content": "## 10. Validate vote and route decision\n\nFilters unvotes and already-resolved bookings and routes confirmed, reschedule, and cancel selections down separate paths.",
-        "width": 400,
-        "height": 320,
-        "color": 7
+        "content": "### Step 10 · Validate & route attendance vote\n**Validate Attendance Vote** ignores empty unvotes or already-resolved bookings, then **Route Attendance Vote** splits Confirmed, Reschedule, and Cancel responses into dedicated branches.",
+        "width": 480,
+        "height": 390,
+        "color": 3
       }
     },
     {
@@ -182,14 +183,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1184,
-        1632
+        1180,
+        1590
       ],
       "parameters": {
-        "content": "## 11. Lock in confirmed attendee\n\nMarks the booking Confirmed in Google Sheets and reassures the invitee that their meeting link will arrive 2 hours prior.",
-        "width": 400,
-        "height": 320,
-        "color": 7
+        "content": "### Step 11 · Lock in confirmed attendee\nUpdates the booking status to `Confirmed` in Google Sheets and sends a brief WhatsApp reply confirming their spot.",
+        "width": 440,
+        "height": 350,
+        "color": 4
       }
     },
     {
@@ -198,14 +199,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1184,
-        2048
+        1180,
+        1980
       ],
       "parameters": {
-        "content": "## 12. Send instant reschedule link and alert host\n\nMarks Reschedule Requested in Sheets, sends the invitee's direct Calendly reschedule URL on WhatsApp, and alerts the host in Slack.",
-        "width": 608,
-        "height": 304,
-        "color": 7
+        "content": "### Step 12 · Send instant reschedule link & alert host\nMarks `Reschedule Requested` in Google Sheets, immediately DMs the invitee their personal Calendly `rescheduleUrl`, and alerts the host in Slack.",
+        "width": 640,
+        "height": 350,
+        "color": 3
       }
     },
     {
@@ -214,14 +215,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1184,
-        2400
+        1180,
+        2370
       ],
       "parameters": {
-        "content": "## 13. Release slot on cancel vote\n\nMarks Cancel Requested in Sheets, sends the direct Calendly cancel link on WhatsApp, and alerts the host in Slack to reclaim the time slot.",
-        "width": 608,
-        "height": 320,
-        "color": 7
+        "content": "### Step 13 · Release slot on cancel vote\nMarks `Cancel Requested` in Google Sheets, sends the invitee their direct Calendly `cancelUrl` on WhatsApp, and alerts Slack so the open slot can be rebooked.",
+        "width": 640,
+        "height": 350,
+        "color": 2
       }
     },
     {
@@ -230,14 +231,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -48,
-        2816
+        -60,
+        2760
       ],
       "parameters": {
-        "content": "## 14. Alert Slack on workflow errors\n\nCaptures unhandled errors via Error Trigger and posts the failing node and error message to Slack.",
-        "width": 400,
-        "height": 320,
-        "color": 7
+        "content": "### Step 14 · Alert Ops on workflow errors\n**On Calendly Workflow Error** catches any unhandled failure and posts the workflow name, failing node, and error message to your Slack ops channel (*edit `SET_SLACK_CHANNEL_ID`*).",
+        "width": 480,
+        "height": 370,
+        "color": 2
       }
     },
     {
